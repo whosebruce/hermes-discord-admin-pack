@@ -31,10 +31,11 @@ capture_args=()
 for profile in "${profiles[@]}"; do
   capture_args+=(--profile "$profile")
 done
-# The guard protects whatever the profile is set to. HERMES_DISCORD_REQUIRE_SMART_APPROVALS=1
-# brings back the strict gate: refuse unless threading is fully on and approvals are smart.
-if [[ "${HERMES_DISCORD_REQUIRE_SMART_APPROVALS:-0}" == "1" ]]; then
-  capture_args+=(--require-ready --require-smart-approvals)
+# The admin actions are only safe to hand a bot whose risky commands stop for an owner, so
+# the guard refuses a profile unless approvals.mode is smart. Threading is captured as it
+# is set. HERMES_DISCORD_REQUIRE_SMART_APPROVALS=0 lifts the approvals rule.
+if [[ "${HERMES_DISCORD_REQUIRE_SMART_APPROVALS:-1}" != "0" ]]; then
+  capture_args+=(--require-smart-approvals)
 fi
 
 PY="$(pack_python "$HERMES_REPO")"

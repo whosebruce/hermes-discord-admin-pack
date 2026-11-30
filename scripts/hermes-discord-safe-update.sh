@@ -146,7 +146,7 @@ else
 fi
 
 doctor_args=(--hermes-repo "$HERMES_REPO" --hermes-home "$HERMES_HOME_DIR")
-if [[ "${HERMES_DISCORD_REQUIRE_SMART_APPROVALS:-0}" == "1" ]]; then
+if [[ "${HERMES_DISCORD_REQUIRE_SMART_APPROVALS:-1}" != "0" ]]; then
   doctor_args+=(--require-smart-approvals)
 fi
 "$PY" "$PACK_DIR/scripts/discord-pack-doctor.py" "${doctor_args[@]}"

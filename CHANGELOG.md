@@ -15,9 +15,10 @@
   plain `hermes update` then dropped the admin actions.
 - Guard no longer refuses a profile that leans on Hermes's defaults: `require_mention` and
   `auto_thread` default to what the pack needs, so they need not be written out. The lock
-  records the values in effect. A profile with threading not fully on, or approvals not
-  `smart`, is now captured as it is and reported; `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=1`
-  (or `--require-ready --require-smart-approvals`) brings back the strict gate.
+  records the values in effect. A profile with threading not fully on is captured as it is
+  and reported (`--require-ready` refuses it). Smart approvals are still required: the guard
+  refuses a profile whose `approvals.mode` is not `smart` and prints the command that turns
+  it on. `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=0` lifts that rule.
 - Helper scripts run on the Hermes venv's Python and read YAML with ruamel.yaml when it is
   there (PyYAML otherwise), so current Hermes needs no extra `pip install pyyaml`. With
   ruamel, reapplying the lock and the configure step keep the comments in `config.yaml`.

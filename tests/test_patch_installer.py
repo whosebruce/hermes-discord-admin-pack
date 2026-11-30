@@ -57,6 +57,8 @@ READY_CONFIG = (
     "  free_response_channels:\n"
     "  - CHANNEL_ALPHA  # command lane\n"
     "  free_response_auto_thread: true\n"
+    "approvals:\n"
+    "  mode: smart\n"
 )
 
 # Stands in for the real `hermes` so no test can touch a real Hermes install or config.
@@ -278,6 +280,30 @@ def test_installer_warns_loudly_when_the_guard_cannot_be_installed(installation)
     assert "update guard is NOT installed" in result.stderr
     assert not lock_path(pack).exists()
     assert (repo / "feature-0").read_text() == "new\n"
+
+
+def test_guard_refuses_a_profile_without_smart_approvals(installation):
+    pack, repo = installation
+    (pack.parent / "home").mkdir()
+    (pack.parent / "home/config.yaml").write_text(READY_CONFIG.replace("mode: smart", "mode: manual"))
+    result = install(pack, repo, guard=True)
+    assert result.returncode == 0, result.stderr  # the patches are still applied
+    assert "update guard is NOT installed" in result.stderr
+    assert "hermes config set approvals.mode smart" in result.stderr
+    assert not lock_path(pack).exists()
+
+
+def test_guard_approvals_rule_can_be_lifted(installation):
+    pack, repo = installation
+    (pack.parent / "home").mkdir()
+    (pack.parent / "home/config.yaml").write_text(READY_CONFIG.replace("mode: smart", "mode: manual"))
+    result = subprocess.run(
+        ["bash", str(pack / "scripts/apply-discord-admin-pack.sh"), str(repo)],
+        text=True, capture_output=True,
+        env=sandbox_env(pack, repo, HERMES_DISCORD_REQUIRE_SMART_APPROVALS="0"),
+    )
+    assert result.returncode == 0, result.stderr
+    assert "update_guard=installed" in result.stdout
 
 
 def safe_update(pack, repo, **env):

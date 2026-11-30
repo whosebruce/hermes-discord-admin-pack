@@ -241,8 +241,9 @@ Switches, all optional environment variables:
 - `HERMES_DISCORD_RUN_UPSTREAM_TESTS=1` also runs Hermes's Discord tests. Hermes's test
   runner builds its own test environment (about 1 GB), so this is off by default; the
   pack's daily CI runs those tests against every Hermes release.
-- `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=1` makes the guard and the doctor refuse a
-  profile unless threading is fully on and `approvals.mode` is `smart`.
+- The guard and the doctor refuse a profile unless `approvals.mode` is `smart`. Turn it
+  on with `hermes config set approvals.mode smart`, then run the installer again.
+  `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=0` lifts that rule.
 
 For values that must survive every update, copy
 [`examples/config-lock.yaml.example`](examples/config-lock.yaml.example) to an

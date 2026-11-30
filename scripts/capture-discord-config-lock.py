@@ -100,7 +100,10 @@ def capture_profile(home: Path, require_smart: bool, require_ready: bool) -> tup
     if require_smart and approvals.get("mode") != "smart":
         refused.append("approvals.mode")
     if refused:
-        raise SystemExit(f"Profile is not ready; missing or incorrect fields: {','.join(refused)}")
+        hint = ""
+        if "approvals.mode" in refused:
+            hint = "\nSmart approvals are off. Turn them on with: hermes config set approvals.mode smart"
+        raise SystemExit(f"Profile is not ready; missing or incorrect fields: {','.join(refused)}{hint}")
 
     values: dict[str, Any] = {}
     for key in DISCORD_KEYS:
