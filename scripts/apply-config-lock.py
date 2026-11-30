@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pack_yaml lives beside this script
+import pack_yaml  # noqa: E402
 
 
-def load_yaml(path: Path) -> dict[str, Any]:
+def load_yaml(path: Path, for_edit: bool = False) -> dict[str, Any]:
     if not path.exists():
         return {}
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    loaded = pack_yaml.load_for_edit(text) if for_edit else pack_yaml.load(text)
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
@@ -32,7 +35,16 @@ def set_dotted(data: dict[str, Any], dotted: str, value: Any) -> None:
             nxt = {}
             cur[part] = nxt
         cur = nxt
-    cur[parts[-1]] = value
+    # Leave a value that already matches alone, so comments on it survive.
+    # (1 == True in Python, so a number is not allowed to stand in for a boolean.)
+    key = parts[-1]
+    matches = (
+        key in cur
+        and cur[key] == value
+        and isinstance(cur[key], bool) == isinstance(value, bool)
+    )
+    if not matches:
+        cur[key] = value
 
 
 def atomic_write(path: Path, rendered: str) -> None:
@@ -74,8 +86,8 @@ def main() -> int:
             raise SystemExit(f"Profile {name!r} requires home and non-empty values")
         visited += 1
         cfg_path = Path(str(home_raw)).expanduser() / "config.yaml"
-        cfg = load_yaml(cfg_path)
-        before = yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True)
+        cfg = load_yaml(cfg_path, for_edit=True)
+        before = pack_yaml.dump_edited(cfg)
         values = dict(values)
         legacy = "discord.auto_thread_free_response"
         native = "discord.free_response_auto_thread"
@@ -89,7 +101,7 @@ def main() -> int:
             if native not in values:
                 discord.setdefault("free_response_auto_thread", discord["auto_thread_free_response"])
             discord.pop("auto_thread_free_response")
-        after = yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True)
+        after = pack_yaml.dump_edited(cfg)
         if before != after:
             changed += 1
             if not args.dry_run:

@@ -125,9 +125,9 @@ For a trusted private command-center bot, `Administrator` is simpler but less sa
 
 ## Install on another Hermes agent
 
-On the target machine. The pack's helper scripts read YAML with PyYAML. Hermes releases from
-September 2026 onward use ruamel.yaml instead and no longer install PyYAML, so on a current
-Hermes run `python -m pip install pyyaml` inside the Hermes venv first.
+On the target machine. The pack's helper scripts run on the Hermes venv's own Python and read
+YAML with whichever library it has (ruamel.yaml on current Hermes, PyYAML on older ones), so
+there is nothing extra to install.
 
 ```bash
 cd ~/.hermes/hermes-agent
@@ -146,8 +146,10 @@ else
   git clone https://github.com/whosebruce/hermes-discord-admin-pack.git "$PACK"
 fi
 
-# Apply both remaining patches. This also turns on discord.free_response_auto_thread in the
-# local config (HERMES_DISCORD_SKIP_THREADING=1 skips that).
+# Apply both remaining patches. This also turns on discord.free_response_auto_thread
+# (HERMES_DISCORD_SKIP_THREADING=1 skips that) and sets approvals.mode to smart
+# (HERMES_DISCORD_SKIP_APPROVALS=1 skips that) in the local config, then installs the
+# update guard for this profile (HERMES_DISCORD_SKIP_GUARD=1 skips that).
 bash "$PACK/scripts/apply-discord-admin-pack.sh" ~/.hermes/hermes-agent
 
 # Persist command-channel behavior in LOCAL config (repeat --channel as needed)
@@ -158,8 +160,10 @@ python "$PACK/scripts/configure-discord-threading.py" \
   --approvals-mode smart \
   --enable-output-redaction
 
-# Capture only Discord + approvals values into a private local lock and install
-# the safe-update wrapper. Add more NAME=HERMES_HOME arguments for profiles.
+# The installer already set up the update guard for this profile. Run it again by hand
+# after changing the command channels, or to cover more profiles (add NAME=HERMES_HOME
+# arguments): it captures only Discord + approvals values into a private local lock and
+# installs the safe-update wrapper.
 bash "$PACK/scripts/install-update-guard.sh" "default=$HOME/.hermes"
 
 # Run focused tests. Current Hermes keeps its test tools in a
@@ -215,8 +219,8 @@ The installed behavior has two layers:
 
 The threading config normally survives a source update, but the admin patch may not.
 Therefore a blind `hermes update`, raw `git pull`, or replacement checkout is
-**not** claimed to preserve the complete behavior automatically. Install the
-guard above and use this wrapper instead:
+**not** claimed to preserve the complete behavior automatically. The installer sets
+up the update guard; use its wrapper instead:
 
 ```bash
 git -C ~/.hermes/local-packs/hermes-discord-admin-pack pull --ff-only
@@ -224,11 +228,23 @@ hermes-discord-safe-update
 ```
 
 The wrapper backs up default/profile config and auth files, temporarily removes
-pack-owned source changes before pulling, preserves unrelated local work in a
-stash, updates Hermes, reapplies both remaining patches, migrates config, reapplies the
-private config lock, reinstalls Hermes, and runs focused tests plus the doctor.
-It deliberately does not restart the gateway after a failed or unreviewed
-update.
+pack-owned source changes, preserves unrelated local work in a stash, then runs
+Hermes's own updater (`hermes update --yes --no-gateway-restart`). That updater
+follows the install's release channel, installs from Hermes's lockfile and migrates
+the config. The wrapper then reapplies both remaining patches and the private config
+lock, checks that the patched tool compiles, and runs the doctor. It deliberately
+does not restart the gateway after a failed or unreviewed update. If Hermes's
+updater fails, the patches and local work are put back as they were.
+
+Switches, all optional environment variables:
+
+- `HERMES_DISCORD_UPDATE_CHANNEL=stable|main|...` updates to that channel for this run.
+- `HERMES_DISCORD_RUN_UPSTREAM_TESTS=1` also runs Hermes's Discord tests. Hermes's test
+  runner builds its own test environment (about 1 GB), so this is off by default; the
+  pack's daily CI runs those tests against every Hermes release.
+- The guard and the doctor refuse a profile unless `approvals.mode` is `smart`. The
+  installer sets that for you; by hand it is `hermes config set approvals.mode smart`.
+  `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=0` lifts that rule.
 
 For values that must survive every update, copy
 [`examples/config-lock.yaml.example`](examples/config-lock.yaml.example) to an

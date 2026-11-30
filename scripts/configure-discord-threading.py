@@ -5,16 +5,18 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pack_yaml lives beside this script
+import pack_yaml  # noqa: E402
 
 
 def _load(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = pack_yaml.load_for_edit(path.read_text(encoding="utf-8"))
     if data is None:
         return {}
     if not isinstance(data, dict):
@@ -112,7 +114,7 @@ def main() -> int:
         security["redact_secrets"] = True
         privacy["redact_pii"] = True
 
-    rendered = yaml.safe_dump(config, sort_keys=False, allow_unicode=True)
+    rendered = pack_yaml.dump_edited(config)
     print(f"free_response_channel_count={len(merged)}")
     print(f"allowed_channel_restriction={'enabled' if args.restrict_to_configured_channels else 'unchanged'}")
     print(f"approvals_mode={args.approvals_mode or 'unchanged'}")

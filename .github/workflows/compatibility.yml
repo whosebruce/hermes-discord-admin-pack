@@ -113,7 +113,7 @@ jobs:
             else
               "$venv_python" -m pip install -e "./hermes-agent[dev]"
             fi
-            # The pack's own helper scripts read YAML with PyYAML. Hermes switched
+            # The pack's own tests read YAML with PyYAML. Hermes switched
             # to ruamel.yaml and no longer installs PyYAML, so install it here.
             "$venv_python" -m pip install pyyaml
           fi

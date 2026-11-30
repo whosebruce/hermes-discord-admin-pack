@@ -71,7 +71,9 @@ git -C "$HERMES_REPO" branch "backup/pre-discord-admin-pack-$stamp"
 
 # 2. Apply all source patches. The script preflights every patch first.
 #    It then turns on discord.free_response_auto_thread in the local config with
-#    `hermes config set` (HERMES_HOME picks the profile; HERMES_DISCORD_SKIP_THREADING=1 skips it).
+#    `hermes config set` (HERMES_HOME picks the profile; HERMES_DISCORD_SKIP_THREADING=1 skips it)
+#    sets approvals.mode to smart the same way (HERMES_DISCORD_SKIP_APPROVALS=1 skips it),
+#    and installs the update guard for that profile (HERMES_DISCORD_SKIP_GUARD=1 skips it).
 bash "$PACK/scripts/apply-discord-admin-pack.sh" "$HERMES_REPO"
 
 # 3. Write behavior to LOCAL config, not the source tree.
@@ -84,8 +86,9 @@ python "$PACK/scripts/configure-discord-threading.py" \
 
 # Repeat step 3 for every named profile that owns a separate gateway/config.
 
-# 3b. Capture only the protected Discord/approval values to a private local
-# lock and install the persistent safe-update wrapper.
+# 3b. Step 2 already installed the update guard for this profile. Run it again after
+# changing the command channels, or for more profiles: it captures only the protected
+# Discord/approval values to a private local lock and installs the safe-update wrapper.
 bash "$PACK/scripts/install-update-guard.sh" "default=$HOME/.hermes"
 
 # 4. Reinstall and test.
@@ -122,9 +125,11 @@ git -C "$PACK" pull --ff-only
 hermes-discord-safe-update
 ```
 
-The wrapper backs up local state, removes pack-owned worktree changes before
-pulling, preserves unrelated work, reapplies the source patches and private
-config lock, reinstalls, and verifies. It does not restart the gateway.
+The wrapper backs up local state, removes pack-owned worktree changes, preserves
+unrelated work, runs Hermes's own updater (`hermes update --yes --no-gateway-restart`,
+which follows the install's release channel), reapplies the source patches and private
+config lock, and verifies. It does not restart the gateway. Never run a plain
+`hermes update` on a patched install; the wrapper is the update command.
 
 Before a Hermes update:
 
