@@ -146,9 +146,10 @@ else
   git clone https://github.com/whosebruce/hermes-discord-admin-pack.git "$PACK"
 fi
 
-# Apply both remaining patches. This also turns on discord.free_response_auto_thread in the
-# local config (HERMES_DISCORD_SKIP_THREADING=1 skips that) and installs the update guard
-# for this profile (HERMES_DISCORD_SKIP_GUARD=1 skips that).
+# Apply both remaining patches. This also turns on discord.free_response_auto_thread
+# (HERMES_DISCORD_SKIP_THREADING=1 skips that) and sets approvals.mode to smart
+# (HERMES_DISCORD_SKIP_APPROVALS=1 skips that) in the local config, then installs the
+# update guard for this profile (HERMES_DISCORD_SKIP_GUARD=1 skips that).
 bash "$PACK/scripts/apply-discord-admin-pack.sh" ~/.hermes/hermes-agent
 
 # Persist command-channel behavior in LOCAL config (repeat --channel as needed)
@@ -241,8 +242,8 @@ Switches, all optional environment variables:
 - `HERMES_DISCORD_RUN_UPSTREAM_TESTS=1` also runs Hermes's Discord tests. Hermes's test
   runner builds its own test environment (about 1 GB), so this is off by default; the
   pack's daily CI runs those tests against every Hermes release.
-- The guard and the doctor refuse a profile unless `approvals.mode` is `smart`. Turn it
-  on with `hermes config set approvals.mode smart`, then run the installer again.
+- The guard and the doctor refuse a profile unless `approvals.mode` is `smart`. The
+  installer sets that for you; by hand it is `hermes config set approvals.mode smart`.
   `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=0` lifts that rule.
 
 For values that must survive every update, copy

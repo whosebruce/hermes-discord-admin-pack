@@ -95,6 +95,22 @@ else
   echo "  hermes config set discord.free_response_auto_thread true" >&2
 fi
 
+# With approvals.mode manual, the owner has to click Allow on every flagged command. Smart
+# lets Hermes pass the low-risk ones by itself and still stops to ask on the risky ones.
+# The update guard below requires it. HERMES_DISCORD_SKIP_APPROVALS=1 leaves the mode alone.
+echo
+if [[ "${HERMES_DISCORD_SKIP_APPROVALS:-0}" == "1" ]]; then
+  echo "smart_approvals_enabled=skipped"
+elif command -v hermes >/dev/null 2>&1 \
+  && hermes config set approvals.mode smart >/dev/null; then
+  echo "smart_approvals_enabled=true"
+  echo "Low-risk commands no longer wait for a click; risky ones still ask. Restart the gateway to load it."
+else
+  echo "smart_approvals_enabled=false" >&2
+  echo "WARNING: smart approvals are NOT on. Every flagged command will wait for a click until you run:" >&2
+  echo "  hermes config set approvals.mode smart" >&2
+fi
+
 # A plain `hermes update` drops the admin patch. The update guard saves this profile's
 # Discord settings to a private lock and installs `hermes-discord-safe-update`, which
 # updates Hermes and puts the patch and those settings back. An existing lock is kept:

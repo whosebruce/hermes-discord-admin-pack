@@ -9,6 +9,9 @@
   Pillow override), so the wrapper stopped before it reapplied the config lock.
   `HERMES_DISCORD_UPDATE_CHANNEL` picks a channel for one run. If Hermes's updater fails,
   the patches and local work are put back.
+- Installer: set `approvals.mode` to `smart` with `hermes config set`, so low-risk commands
+  stop waiting for a click while risky ones still ask. It warns plainly if it cannot.
+  `HERMES_DISCORD_SKIP_APPROVALS=1` leaves the mode alone.
 - Installer: set up the update guard for the profile at the end, unless a lock already
   exists (`HERMES_DISCORD_SKIP_GUARD=1` skips it). If it cannot, it says plainly that the
   guard is not installed. Before, the guard was a separate step that was easy to miss, and a

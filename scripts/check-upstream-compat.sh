@@ -11,7 +11,7 @@ PATCHES=(
 git -C "$TARGET_REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
   || { echo "not_a_git_repo=true" >&2; exit 2; }
 # A compatibility check tests source patches only; it never edits anyone's Hermes config.
-HERMES_DISCORD_SKIP_THREADING=1 HERMES_DISCORD_SKIP_GUARD=1 bash "$PACK_DIR/scripts/apply-discord-admin-pack.sh" "$TARGET_REPO"
+HERMES_DISCORD_SKIP_THREADING=1 HERMES_DISCORD_SKIP_APPROVALS=1 HERMES_DISCORD_SKIP_GUARD=1 bash "$PACK_DIR/scripts/apply-discord-admin-pack.sh" "$TARGET_REPO"
 
 echo "hermes_sha=$(git -C "$TARGET_REPO" rev-parse HEAD)"
 echo "patch_count=${#PATCHES[@]}"

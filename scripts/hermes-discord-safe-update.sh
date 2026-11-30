@@ -110,7 +110,7 @@ if ! hermes "${update_args[@]}" </dev/null; then
   echo "error=hermes_update_failed" >&2
   # Put the admin actions and local work back so the running bot keeps what it had.
   restore_local_work
-  HERMES_DISCORD_SKIP_GUARD=1 HERMES_DISCORD_SKIP_THREADING=1 \
+  HERMES_DISCORD_SKIP_GUARD=1 HERMES_DISCORD_SKIP_THREADING=1 HERMES_DISCORD_SKIP_APPROVALS=1 \
     bash "$PACK_DIR/scripts/apply-discord-admin-pack.sh" "$HERMES_REPO" \
     || echo "error=patches_not_restored" >&2
   echo "backup_available=true" >&2
@@ -124,7 +124,7 @@ restore_local_work
 # Patches only. The lock, applied next, is the authority on settings: it was captured when
 # the guard was installed, and capturing again here would save whatever the update just did
 # to the config instead of what the operator chose.
-HERMES_DISCORD_SKIP_GUARD=1 HERMES_DISCORD_SKIP_THREADING=1 \
+HERMES_DISCORD_SKIP_GUARD=1 HERMES_DISCORD_SKIP_THREADING=1 HERMES_DISCORD_SKIP_APPROVALS=1 \
   bash "$PACK_DIR/scripts/apply-discord-admin-pack.sh" "$HERMES_REPO"
 
 PY="$(pack_python "$HERMES_REPO")"

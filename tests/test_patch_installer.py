@@ -118,7 +118,8 @@ def sandbox_env(pack, repo, hermes="ok", update_exit=0, **extra):
         "HERMES_DISCORD_ALLOW_TEMP_PACK": "1",
         **extra,
     }
-    for name in ("HERMES_DISCORD_SKIP_THREADING", "HERMES_DISCORD_CONFIG_LOCK",
+    for name in ("HERMES_DISCORD_SKIP_THREADING", "HERMES_DISCORD_SKIP_APPROVALS",
+                 "HERMES_DISCORD_CONFIG_LOCK",
                  "HERMES_DISCORD_PACK_HOME", "HERMES_DISCORD_REQUIRE_SMART_APPROVALS",
                  "HERMES_DISCORD_UPDATE_CHANNEL", "HERMES_DISCORD_RUN_UPSTREAM_TESTS"):
         if name not in extra:
@@ -145,7 +146,11 @@ def test_installer_turns_free_response_threading_on(installation):
     result = install(pack, repo)
     assert result.returncode == 0, result.stderr
     assert "threading_enabled=true" in result.stdout
-    assert hermes_calls(pack) == ["config set discord.free_response_auto_thread true"]
+    assert "smart_approvals_enabled=true" in result.stdout
+    assert hermes_calls(pack) == [
+        "config set discord.free_response_auto_thread true",
+        "config set approvals.mode smart",
+    ]
 
 
 @pytest.mark.parametrize("hermes", ["missing", "fail"])
@@ -154,6 +159,7 @@ def test_installer_warns_loudly_when_it_cannot_turn_threading_on(installation, h
     result = install(pack, repo, hermes=hermes)
     assert result.returncode == 0, result.stderr  # the patches are still applied
     assert "threading is NOT on" in result.stderr
+    assert "smart approvals are NOT on" in result.stderr
     assert "threading_enabled=true" not in result.stdout
     assert (repo / "feature-0").read_text() == "new\n"
 
