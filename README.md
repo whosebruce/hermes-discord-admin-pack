@@ -146,7 +146,8 @@ else
   git clone https://github.com/whosebruce/hermes-discord-admin-pack.git "$PACK"
 fi
 
-# Apply both remaining patches
+# Apply both remaining patches. This also turns on discord.free_response_auto_thread in the
+# local config (HERMES_DISCORD_SKIP_THREADING=1 skips that).
 bash "$PACK/scripts/apply-discord-admin-pack.sh" ~/.hermes/hermes-agent
 
 # Persist command-channel behavior in LOCAL config (repeat --channel as needed)

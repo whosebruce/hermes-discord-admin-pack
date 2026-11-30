@@ -75,6 +75,23 @@ for patch_file in ${pending[@]+"${pending[@]}"}; do
   git apply "$patch_file"
 done
 
+# Hermes answers free-response channels inline unless discord.free_response_auto_thread is
+# on, and it ships off. Turn it on in the LOCAL config with Hermes's own "config set", which
+# keeps the file's comments. It follows HERMES_HOME, so repeat per profile.
+# HERMES_DISCORD_SKIP_THREADING=1 leaves the config alone.
+echo
+if [[ "${HERMES_DISCORD_SKIP_THREADING:-0}" == "1" ]]; then
+  echo "threading_enabled=skipped"
+elif command -v hermes >/dev/null 2>&1 \
+  && hermes config set discord.free_response_auto_thread true >/dev/null; then
+  echo "threading_enabled=true"
+  echo "Free-response channels now open a thread per request. Restart the gateway to load it."
+else
+  echo "threading_enabled=false" >&2
+  echo "WARNING: threading is NOT on. Free-response channels will answer inline until you run:" >&2
+  echo "  hermes config set discord.free_response_auto_thread true" >&2
+fi
+
 echo
 echo "Patch state ready. Configure command channels in the LOCAL HERMES_HOME/config.yaml:"
 echo "  python '$PACK_DIR/scripts/configure-discord-threading.py' --channel 'YOUR_CHANNEL_ID' --restrict-to-configured-channels --approvals-mode smart --enable-output-redaction"

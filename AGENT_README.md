@@ -70,6 +70,8 @@ stamp=$(date +%Y%m%d-%H%M%S)
 git -C "$HERMES_REPO" branch "backup/pre-discord-admin-pack-$stamp"
 
 # 2. Apply all source patches. The script preflights every patch first.
+#    It then turns on discord.free_response_auto_thread in the local config with
+#    `hermes config set` (HERMES_HOME picks the profile; HERMES_DISCORD_SKIP_THREADING=1 skips it).
 bash "$PACK/scripts/apply-discord-admin-pack.sh" "$HERMES_REPO"
 
 # 3. Write behavior to LOCAL config, not the source tree.

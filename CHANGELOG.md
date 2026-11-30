@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Installer: turn on `discord.free_response_auto_thread` in the local config after patching, with
+  Hermes's own `hermes config set` (it keeps the file's comments and follows `HERMES_HOME`).
+  Before, only the separate configure step turned it on, so an install that stopped after the
+  patches left free-response channels answering inline. If the `hermes` command is missing or
+  fails, the installer now says plainly that threading is not on and prints the command.
+  `HERMES_DISCORD_SKIP_THREADING=1` leaves the config alone; the compatibility check sets it.
 - Compatibility CI: install Hermes from its own `uv.lock` with `uv sync --frozen` when the revision
   ships one, instead of `pip install -e`. Since late October Hermes settles a Pillow pin conflict
   (Pillow 13 vs browser-harness's `pillow==12.3.0`) with a uv-only override that pip can't read, so

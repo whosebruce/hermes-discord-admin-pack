@@ -1,7 +1,9 @@
 """Exercise installer preflight and idempotence against real disposable Git repos."""
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -38,11 +40,68 @@ def installation(tmp_path):
     return pack, repo
 
 
-def install(pack, repo):
+def install(pack, repo, hermes="ok"):
+    """Run the installer with a stand-in `hermes` CLI so no real Hermes config is touched.
+
+    hermes: "ok" records its arguments, "fail" exits non-zero, "missing" is not on PATH.
+    """
+    bin_dir = pack.parent / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    stub = bin_dir / "hermes"
+    stub.unlink(missing_ok=True)
+    if hermes != "missing":
+        stub.write_text(
+            "#!/bin/sh\n"
+            f'echo "$@" >> "{pack.parent}/hermes-calls.txt"\n'
+            f'exit {0 if hermes == "ok" else 1}\n'
+        )
+        stub.chmod(0o755)
+    # A PATH with only the stub, git and this Python: the real interpreter's folder may hold
+    # a real `hermes` (it does in the compatibility check's venv).
+    python_link = bin_dir / "python"
+    if not python_link.exists():
+        python_link.symlink_to(sys.executable)
+    git_dir = str(Path(shutil.which("git")).parent)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{git_dir}:/usr/bin:/bin",
+        "HERMES_HOME": str(pack.parent / "home"),
+    }
+    env.pop("HERMES_DISCORD_SKIP_THREADING", None)
     return subprocess.run(
         ["bash", str(pack / "scripts/apply-discord-admin-pack.sh"), str(repo)],
-        text=True, capture_output=True,
+        text=True, capture_output=True, env=env,
     )
+
+
+def hermes_calls(pack):
+    log = pack.parent / "hermes-calls.txt"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_installer_turns_free_response_threading_on(installation):
+    pack, repo = installation
+    result = install(pack, repo)
+    assert result.returncode == 0, result.stderr
+    assert "threading_enabled=true" in result.stdout
+    assert hermes_calls(pack) == ["config set discord.free_response_auto_thread true"]
+
+
+@pytest.mark.parametrize("hermes", ["missing", "fail"])
+def test_installer_warns_loudly_when_it_cannot_turn_threading_on(installation, hermes):
+    pack, repo = installation
+    result = install(pack, repo, hermes=hermes)
+    assert result.returncode == 0, result.stderr  # the patches are still applied
+    assert "threading is NOT on" in result.stderr
+    assert "threading_enabled=true" not in result.stdout
+    assert (repo / "feature-0").read_text() == "new\n"
+
+
+def test_incompatible_patch_leaves_threading_config_alone(installation):
+    pack, repo = installation
+    (repo / "feature-1").write_text("incompatible\n")
+    assert install(pack, repo).returncode != 0
+    assert hermes_calls(pack) == []
 
 
 def test_installer_applies_once_then_is_noop(installation):
