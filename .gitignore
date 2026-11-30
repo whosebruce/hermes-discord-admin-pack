@@ -13,3 +13,4 @@ __pycache__/
 .pytest_cache/
 .privacy-patterns.local
 hermes-agent/
+docs/images/src/*.html

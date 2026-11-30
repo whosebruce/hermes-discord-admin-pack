@@ -20,6 +20,152 @@ This repo contains **no tokens, API keys, Discord IDs, or private config files**
 > agent's local `HERMES_HOME/config.yaml`; editing Hermes source defaults is not
 > durable across updates. See [`AGENT_README.md`](AGENT_README.md).
 
+## Everything this pack does, and why
+
+The short version: Hermes can chat in Discord but cannot run a Discord server. This pack
+lets it, then puts guardrails around that power and keeps it all working through Hermes
+updates.
+
+| # | What | Why | Who does it |
+| --- | --- | --- | --- |
+| 1 | Admin actions | So Hermes can build and change channels, not only look at them | Installer |
+| 2 | A thread per request | So one busy channel doesn't turn into a single tangled stream | Installer |
+| 3 | Smart approvals | So you stop clicking Allow on harmless commands | Installer |
+| 4 | Update guard | So a Hermes update doesn't quietly undo 1 to 3 | Installer |
+| 5 | Command channel | So Hermes knows which channel is your control room | You, one command |
+| 6 | Channel lock | So a bot with admin powers only works where you say | You, same command |
+| 7 | Key masking | So passwords and keys don't get pasted into chat | You, same command |
+| 8 | Health check | So you can tell in one command whether it is all in place | You, any time |
+| 9 | Safety net | Backups, a private settings lock, and patches that never half-apply | Built in |
+
+The pictures below are drawn before-and-afters with made-up names, not screenshots of a
+real server.
+
+### What the installer does for you
+
+#### 1. Admin actions: Hermes can manage your Discord server
+
+Stock Hermes can look at a server: list channels and roles, read messages, add or remove a
+role, open a thread. It cannot build or change channels. The pack patches Hermes's Discord
+tool so it can create, edit, move and delete channels and set who can see them.
+
+**Why:** setting up or reorganising a server by hand is slow. Now you ask for it in a
+sentence.
+
+<img src="docs/images/admin-actions.png" alt="Before: Hermes says it cannot create channels. After: Hermes creates a private billing channel for the Finance role." width="640">
+
+#### 2. A thread per request
+
+In a free-response channel, Hermes answers right in the channel, so every request and
+answer piles into one stream. The installer turns on
+`discord.free_response_auto_thread`, so each new request opens its own thread.
+
+**Why:** two people, or two jobs at once, no longer talk over each other, and each job
+keeps its own history.
+
+<img src="docs/images/threads.png" alt="Before: two people's requests and the bot's answers mixed in one channel. After: each request has its own thread." width="640">
+
+#### 3. Smart approvals
+
+Hermes flags commands that could do damage on the machine it runs on and waits for you to
+click Allow. With approvals on `manual`, that happens for every flagged command, even a
+harmless one. The installer sets `approvals.mode` to `smart`: Hermes passes the low-risk
+ones itself and still stops to ask on the risky ones.
+
+**Why:** if you have to click Allow all day, you stop reading what you approve. Fewer
+prompts means the ones you do see get your attention. Smart is not "off": it gives Hermes
+no extra Discord permissions, and never set approvals to `off` on a shared bot.
+
+<img src="docs/images/smart-approvals.png" alt="Before: two approval prompts, one for a harmless command. After: only the risky command asks for approval." width="640">
+
+#### 4. Update guard
+
+A plain `hermes update` replaces the patched file, so the admin actions disappear. The
+installer sets up `hermes-discord-safe-update`. It backs up your settings, runs Hermes's
+own updater, then puts the admin actions and your Discord settings back. It refuses to
+guard a bot whose approvals are not `smart`.
+
+**Why:** without it, the pack works until the next update and then silently stops.
+
+<img src="docs/images/safe-update.png" alt="Before: after a plain update Hermes can no longer create channels. After: the safe update puts the admin actions and settings back." width="640">
+
+### What you set with one command
+
+The installer cannot know your channel, so this part is yours. One command,
+`scripts/configure-discord-threading.py`, does all three (the full command is under
+[Install](#install-on-another-hermes-agent)).
+
+#### 5. Command channel
+
+`--channel YOUR_CHANNEL_ID` names the channel where Hermes takes requests without being
+mentioned. Threads (number 2) happen in this channel.
+
+**Why:** a control room should not need an @mention on every line. Everywhere else,
+Hermes still waits to be mentioned.
+
+#### 6. Channel lock
+
+`--restrict-to-configured-channels` makes Hermes answer only in the channels you named.
+
+**Why:** a bot that can delete channels should not take orders from any channel it
+happens to sit in.
+
+<img src="docs/images/channel-lock.png" alt="Before: Hermes answers a mention in the lobby channel. After: Hermes does not answer outside the command channel." width="640">
+
+#### 7. Key masking
+
+`--enable-output-redaction` makes sure Hermes masks passwords and keys before they reach
+the chat, and hides user IDs and phone numbers from what the model sees.
+
+**Why:** Discord keeps messages. A key pasted into a channel is a key you have to replace.
+
+<img src="docs/images/secret-masking.png" alt="Before: an API key from a file is shown in chat. After: the key is masked." width="640">
+
+### What comes with it
+
+#### 8. Health check
+
+`scripts/discord-pack-doctor.py` tells you whether the patches are on and the settings are
+right. It prints counts and states, never your channel IDs, so you can paste its output
+when asking for help.
+
+<img src="docs/images/doctor.png" alt="The health check prints that the patch is applied, approvals are smart and the status is ready." width="640">
+
+#### 9. Safety net
+
+| Piece | What it does | Why |
+| --- | --- | --- |
+| Check before patching | The installer tests every patch first and applies all or none | A half-patched Hermes is worse than an unpatched one |
+| Older-version patches | If the current patch does not fit your Hermes, it tries the one made for the release before | The pack keeps working on both the current Hermes and the next |
+| Backups | The safe update copies your settings and sign-in files before it touches anything | You can always get back to where you were |
+| Private settings lock | Your Discord settings are saved to a file only you can read, and put back after each update | An update cannot quietly change how your bot behaves |
+| No restart on its own | Neither script restarts the bot | You look at the result first, then restart |
+| No secrets in this repo | No tokens, keys or Discord IDs ship here, and a scanner checks every commit | The repo is public; your details stay on your machine |
+| Daily check | An automatic run tests the pack against the newest Hermes every day | You find out the pack needs a refresh before your update does |
+
+Two smaller things, so nothing here is a surprise:
+
+- **Thread names.** Hermes already names threads after the request by itself. The pack
+  only adds a test that makes sure it keeps doing so.
+- **Optional extra, not installed.** [`extras/camofox-vault-fill/`](extras/camofox-vault-fill/README.md)
+  fixes password autofill on the Camofox browser. It has nothing to do with Discord and
+  the installer never applies it.
+
+### The exact commands
+
+What each step runs, so you can do or undo any of it by hand:
+
+| Step | What it runs | Skip it with |
+| --- | --- | --- |
+| Admin actions | `git apply` of the pack's patches on your Hermes checkout | (this is the pack) |
+| Threads | `hermes config set discord.free_response_auto_thread true` | `HERMES_DISCORD_SKIP_THREADING=1` |
+| Smart approvals | `hermes config set approvals.mode smart` | `HERMES_DISCORD_SKIP_APPROVALS=1` |
+| Update guard | `scripts/install-update-guard.sh` | `HERMES_DISCORD_SKIP_GUARD=1` |
+| Channel, lock, masking | `scripts/configure-discord-threading.py` | (you run it) |
+
+Restart the gateway afterwards so Hermes loads the changes. The pictures are built from
+[`docs/images/src`](docs/images/src).
+
 ## What this adds
 
 Native `discord_admin` actions for Hermes:
