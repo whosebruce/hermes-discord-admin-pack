@@ -27,7 +27,10 @@ echo "Target: $TARGET_REPO"
 echo "Current status:"
 git status -sb
 
-python "$PACK_DIR/scripts/check-native-threading.py" "$TARGET_REPO"
+# shellcheck source=scripts/_pack_python.sh
+source "$PACK_DIR/scripts/_pack_python.sh"
+PY="$(pack_python "$TARGET_REPO")"
+"$PY" "$PACK_DIR/scripts/check-native-threading.py" "$TARGET_REPO"
 
 # Each patch may have older variants in patches/compat/<name>.<hermes-release>.patch for
 # Hermes releases that predate the current patch. The current patch is tried first.
@@ -92,10 +95,30 @@ else
   echo "  hermes config set discord.free_response_auto_thread true" >&2
 fi
 
+# A plain `hermes update` drops the admin patch. The update guard saves this profile's
+# Discord settings to a private lock and installs `hermes-discord-safe-update`, which
+# updates Hermes and puts the patch and those settings back. An existing lock is kept:
+# it holds what the operator chose. HERMES_DISCORD_SKIP_GUARD=1 skips this.
+GUARD_HOME="${HERMES_HOME:-$HOME/.hermes}"
+GUARD_LOCK="${HERMES_DISCORD_CONFIG_LOCK:-$GUARD_HOME/local-overrides/discord-admin-config-lock.yaml}"
+echo
+if [[ "${HERMES_DISCORD_SKIP_GUARD:-0}" == "1" ]]; then
+  echo "update_guard=skipped"
+elif [[ -f "$GUARD_LOCK" ]]; then
+  echo "update_guard=already_installed"
+elif HERMES_REPO="$TARGET_REPO" bash "$PACK_DIR/scripts/install-update-guard.sh" "default=$GUARD_HOME"; then
+  echo "update_guard=installed"
+  echo "Update Hermes with hermes-discord-safe-update from now on, not a plain 'hermes update'."
+else
+  echo "update_guard=not_installed" >&2
+  echo "WARNING: the update guard is NOT installed. A plain 'hermes update' will drop the admin actions." >&2
+  echo "  Fix what it reported above, then run: bash '$PACK_DIR/scripts/install-update-guard.sh' 'default=$GUARD_HOME'" >&2
+fi
+
 echo
 echo "Patch state ready. Configure command channels in the LOCAL HERMES_HOME/config.yaml:"
-echo "  python '$PACK_DIR/scripts/configure-discord-threading.py' --channel 'YOUR_CHANNEL_ID' --restrict-to-configured-channels --approvals-mode smart --enable-output-redaction"
+echo "  '$PY' '$PACK_DIR/scripts/configure-discord-threading.py' --channel 'YOUR_CHANNEL_ID' --restrict-to-configured-channels --approvals-mode smart --enable-output-redaction"
 echo "Then run tests with:"
 echo "  bash scripts/run_tests.sh tests/tools/test_discord_tool.py tests/gateway/test_discord_channel_controls.py tests/gateway/test_discord_free_response.py tests/gateway/relay/test_relay_threads.py -q"
 echo "Then run the identifier-safe readiness doctor:"
-echo "  python '$PACK_DIR/scripts/discord-pack-doctor.py' --hermes-repo '$TARGET_REPO' --require-smart-approvals"
+echo "  '$PY' '$PACK_DIR/scripts/discord-pack-doctor.py' --hermes-repo '$TARGET_REPO' --require-smart-approvals"

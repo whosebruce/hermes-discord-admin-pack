@@ -3,9 +3,12 @@ set -euo pipefail
 
 PACK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEFAULT_HOME="${HERMES_HOME:-$HOME/.hermes}"
+HERMES_REPO="${HERMES_REPO:-$DEFAULT_HOME/hermes-agent}"
 LOCK_PATH="${HERMES_DISCORD_CONFIG_LOCK:-$DEFAULT_HOME/local-overrides/discord-admin-config-lock.yaml}"
 BIN_DIR="${HERMES_DISCORD_BIN_DIR:-$HOME/.local/bin}"
 WRAPPER="$BIN_DIR/hermes-discord-safe-update"
+# shellcheck source=scripts/_pack_python.sh
+source "$PACK_DIR/scripts/_pack_python.sh"
 
 case "$PACK_DIR" in
   /tmp/*|/var/tmp/*)
@@ -28,11 +31,16 @@ capture_args=()
 for profile in "${profiles[@]}"; do
   capture_args+=(--profile "$profile")
 done
+# The guard protects whatever the profile is set to. HERMES_DISCORD_REQUIRE_SMART_APPROVALS=1
+# brings back the strict gate: refuse unless threading is fully on and approvals are smart.
+if [[ "${HERMES_DISCORD_REQUIRE_SMART_APPROVALS:-0}" == "1" ]]; then
+  capture_args+=(--require-ready --require-smart-approvals)
+fi
 
-python "$PACK_DIR/scripts/capture-discord-config-lock.py" \
+PY="$(pack_python "$HERMES_REPO")"
+"$PY" "$PACK_DIR/scripts/capture-discord-config-lock.py" \
   "${capture_args[@]}" \
-  --output "$LOCK_PATH" \
-  --require-smart-approvals
+  --output "$LOCK_PATH"
 
 mkdir -p "$BIN_DIR"
 ln -sfn "$PACK_DIR/scripts/hermes-discord-safe-update.sh" "$WRAPPER"
@@ -42,3 +50,7 @@ echo "config_lock_present=true"
 echo "wrapper_name=hermes-discord-safe-update"
 echo "raw_hermes_update_protected=false"
 echo "Use the wrapper for source updates; it reapplies patches and the local config lock."
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *) echo "wrapper_on_path=false (run it as $WRAPPER)" ;;
+esac

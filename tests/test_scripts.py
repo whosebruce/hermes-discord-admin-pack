@@ -218,3 +218,51 @@ def test_privacy_scanner_passes_working_tree():
     result = run_script("privacy_scan.py", "--repo", str(ROOT), "--surface", "working")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "findings=0" in result.stdout
+
+
+def test_capture_records_a_profile_that_leans_on_hermes_defaults(tmp_path: Path):
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text(
+        "discord:\n  free_response_auto_thread: true\n  free_response_channels: CHANNEL_ALPHA\n"
+    )
+    output = tmp_path / "lock.yaml"
+    result = run_script(
+        "capture-discord-config-lock.py", "--profile", f"default={home}", "--output", str(output),
+        "--require-ready",
+    )
+    assert result.returncode == 0, result.stderr
+    values = yaml.safe_load(output.read_text())["profiles"]["default"]["values"]
+    assert values["discord.require_mention"] is True
+    assert values["discord.auto_thread"] is True
+
+
+def test_capture_takes_an_unfinished_profile_unless_told_to_require_ready(tmp_path: Path):
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text("discord:\n  server_actions: create_channel\n")
+    output = tmp_path / "lock.yaml"
+    args = ("capture-discord-config-lock.py", "--profile", f"default={home}", "--output", str(output))
+    strict = run_script(*args, "--require-ready")
+    assert strict.returncode != 0
+    assert "free_response_auto_thread" in strict.stderr and "free_response_channels" in strict.stderr
+    assert not output.exists()
+    relaxed = run_script(*args)
+    assert relaxed.returncode == 0, relaxed.stderr
+    assert "threading_not_ready_fields=free_response_auto_thread,free_response_channels" in relaxed.stdout
+    values = yaml.safe_load(output.read_text())["profiles"]["default"]["values"]
+    assert values["discord.free_response_auto_thread"] is False
+
+
+def test_doctor_accepts_hermes_defaults_for_mention_and_thread(tmp_path: Path):
+    module = load_script("discord-pack-doctor.py")
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text(
+        "discord:\n  free_response_auto_thread: true\n  free_response_channels: CHANNEL_ALPHA\n"
+    )
+    issues, _ = module.inspect_config(home)
+    assert issues == []
+    (home / "config.yaml").write_text("discord:\n  free_response_channels: CHANNEL_ALPHA\n")
+    issues, _ = module.inspect_config(home)
+    assert issues == ["free_response_auto_thread"]

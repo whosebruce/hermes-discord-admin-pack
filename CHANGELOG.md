@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Update guard works on current Hermes again. `hermes-discord-safe-update` now hands the
+  update itself to Hermes's own updater (`hermes update --yes --no-gateway-restart`) instead
+  of `git pull origin main` plus `pip install -e ".[dev]"`. The old steps moved a release
+  install onto unreleased `main`, and pip cannot install current Hermes at all (the uv-only
+  Pillow override), so the wrapper stopped before it reapplied the config lock.
+  `HERMES_DISCORD_UPDATE_CHANNEL` picks a channel for one run. If Hermes's updater fails,
+  the patches and local work are put back.
+- Installer: set up the update guard for the profile at the end, unless a lock already
+  exists (`HERMES_DISCORD_SKIP_GUARD=1` skips it). If it cannot, it says plainly that the
+  guard is not installed. Before, the guard was a separate step that was easy to miss, and a
+  plain `hermes update` then dropped the admin actions.
+- Guard no longer refuses a profile that leans on Hermes's defaults: `require_mention` and
+  `auto_thread` default to what the pack needs, so they need not be written out. The lock
+  records the values in effect. A profile with threading not fully on, or approvals not
+  `smart`, is now captured as it is and reported; `HERMES_DISCORD_REQUIRE_SMART_APPROVALS=1`
+  (or `--require-ready --require-smart-approvals`) brings back the strict gate.
+- Helper scripts run on the Hermes venv's Python and read YAML with ruamel.yaml when it is
+  there (PyYAML otherwise), so current Hermes needs no extra `pip install pyyaml`. With
+  ruamel, reapplying the lock and the configure step keep the comments in `config.yaml`.
+- The wrapper follows its own symlink back to the pack, so `hermes-discord-safe-update`
+  works from `~/.local/bin` without `HERMES_DISCORD_PACK_HOME`.
+- Upstream Discord tests in the wrapper are opt-in (`HERMES_DISCORD_RUN_UPSTREAM_TESTS=1`):
+  Hermes's test runner now builds its own test environment of about 1 GB. The wrapper always
+  compiles the patched tool and runs the doctor.
 - Installer: turn on `discord.free_response_auto_thread` in the local config after patching, with
   Hermes's own `hermes config set` (it keeps the file's comments and follows `HERMES_HOME`).
   Before, only the separate configure step turned it on, so an install that stopped after the

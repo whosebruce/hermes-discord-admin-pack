@@ -8,12 +8,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pack_yaml lives beside this script
+import pack_yaml  # noqa: E402
 
 REQUIRED_DISCORD = {
     "require_mention": True,
     "auto_thread": True,
     "free_response_auto_thread": True,
+}
+# What Hermes does when the key is absent from config.yaml. The first two already default
+# to what the pack needs, so a config that leaves them out is ready.
+HERMES_DEFAULTS = {
+    "require_mention": True,
+    "auto_thread": True,
+    "free_response_auto_thread": False,
 }
 
 
@@ -75,7 +83,7 @@ def patch_state(repo: Path, patch: Path) -> str:
 def load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    loaded = pack_yaml.load(path.read_text(encoding="utf-8"))
     return loaded if isinstance(loaded, dict) else {}
 
 
@@ -97,7 +105,10 @@ def inspect_config(home: Path, require_smart: bool = False) -> tuple[list[str], 
         discord = discord_raw
     if isinstance(approvals_raw, dict):
         approvals = approvals_raw
-    issues = [key for key, expected in REQUIRED_DISCORD.items() if discord.get(key) is not expected]
+    issues = [
+        key for key, expected in REQUIRED_DISCORD.items()
+        if discord.get(key, HERMES_DEFAULTS[key]) is not expected
+    ]
     count = channel_count(discord.get("free_response_channels"))
     if count == 0:
         issues.append("free_response_channels")

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pack_yaml lives beside this script
+import pack_yaml  # noqa: E402
 
 DISCORD_KEYS = (
     "require_mention",
@@ -38,12 +40,19 @@ REQUIRED = {
     "auto_thread": True,
     "free_response_auto_thread": True,
 }
+# What Hermes does when the key is absent from config.yaml. The lock records the value in
+# effect, so an update that changed a default could not change the behavior.
+HERMES_DEFAULTS = {
+    "require_mention": True,
+    "auto_thread": True,
+    "free_response_auto_thread": False,
+}
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise SystemExit(f"Missing {path.name}")
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    loaded = pack_yaml.load(path.read_text(encoding="utf-8"))
     if not isinstance(loaded, dict):
         raise SystemExit(f"Expected a YAML mapping in {path.name}")
     return loaded
@@ -73,22 +82,25 @@ def dotted_get(data: dict[str, Any], dotted: str) -> tuple[bool, Any]:
     return True, current
 
 
-def capture_profile(home: Path, require_smart: bool) -> tuple[dict[str, Any], int]:
+def capture_profile(home: Path, require_smart: bool, require_ready: bool) -> tuple[dict[str, Any], int, list[str]]:
     config = load_yaml(home / "config.yaml")
     discord_raw = config.get("discord")
     approvals_raw = config.get("approvals")
     discord = dict(discord_raw) if isinstance(discord_raw, dict) else {}
     if "auto_thread_free_response" in discord:
         discord.setdefault("free_response_auto_thread", discord.pop("auto_thread_free_response"))
+    for key, default in HERMES_DEFAULTS.items():
+        discord.setdefault(key, default)
     approvals = approvals_raw if isinstance(approvals_raw, dict) else {}
 
-    missing = [key for key, expected in REQUIRED.items() if discord.get(key) is not expected]
+    not_ready = [key for key, expected in REQUIRED.items() if discord.get(key) is not expected]
     if channel_count(discord.get("free_response_channels")) == 0:
-        missing.append("free_response_channels")
+        not_ready.append("free_response_channels")
+    refused = list(not_ready) if require_ready else []
     if require_smart and approvals.get("mode") != "smart":
-        missing.append("approvals.mode")
-    if missing:
-        raise SystemExit(f"Profile is not ready; missing or incorrect fields: {','.join(missing)}")
+        refused.append("approvals.mode")
+    if refused:
+        raise SystemExit(f"Profile is not ready; missing or incorrect fields: {','.join(refused)}")
 
     values: dict[str, Any] = {}
     for key in DISCORD_KEYS:
@@ -98,7 +110,7 @@ def capture_profile(home: Path, require_smart: bool) -> tuple[dict[str, Any], in
         present, value = dotted_get(config, dotted)
         if present:
             values[dotted] = value
-    return values, channel_count(discord.get("free_response_channels"))
+    return values, channel_count(discord.get("free_response_channels")), not_ready
 
 
 def atomic_write(path: Path, rendered: str) -> None:
@@ -127,6 +139,12 @@ def main() -> int:
         default=str(Path.home() / ".hermes" / "local-overrides" / "discord-admin-config-lock.yaml"),
     )
     parser.add_argument("--require-smart-approvals", action="store_true")
+    parser.add_argument(
+        "--require-ready",
+        action="store_true",
+        help="Refuse a profile whose command-channel threading is not fully on; "
+        "without it the lock records the profile as it is and names what is missing",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -136,12 +154,14 @@ def main() -> int:
     for name, home in profiles:
         if name in lock_profiles:
             raise SystemExit(f"Duplicate profile name: {name}")
-        values, count = capture_profile(home, args.require_smart_approvals)
+        values, count, not_ready = capture_profile(home, args.require_smart_approvals, args.require_ready)
         lock_profiles[name] = {"home": str(home), "values": values}
         total_channels += count
         print(f"profile={name} captured_channel_count={count}")
+        if not_ready:
+            print(f"profile={name} threading_not_ready_fields={','.join(not_ready)}")
 
-    rendered = yaml.safe_dump({"profiles": lock_profiles}, sort_keys=False, allow_unicode=True)
+    rendered = pack_yaml.dump({"profiles": lock_profiles})
     print(f"profiles_captured={len(lock_profiles)}")
     print(f"total_captured_channel_count={total_channels}")
     if args.dry_run:
